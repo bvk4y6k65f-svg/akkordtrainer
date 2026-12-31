@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Akkordtrainer</title>
+<meta name="description" content="Jazz-Akkordtrainer: Ein Akkordsymbol wie Asmaj7 oder G7♭9 erscheint, und man gibt die Akkordtöne ein – über Tonnamen-Tasten, eine Klaviertastatur oder ein Instrument am Mikrofon. Richtige Töne erscheinen im Notensystem, falsche werden korrigiert, ohne Zeitlimit. Mit Dur, Moll und Septakkorden zum Einstieg, Erweiterungen, alterierten Dominanten und seltenen Akkorden. Akkord-Quiz, Musiktheorie, Chord Spelling.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Akkorde">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111113">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Schwester-App des Notentrainers: gleiches Notenpapier, gleiche Schriften, Zinnoberrot für Fehler, Türkis für richtig */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111113);--paper:light-dark(#ffffff,#1a1a1e);--ink:light-dark(#141414,#f1efe9);--mute:light-dark(#66655f,#a3a19c);--line:light-dark(#d9d8d4,#34343a);--acc:light-dark(#c23420,#ff7a62);--soft:light-dark(#f4f3f0,#222227);--good:light-dark(#0b7f78,#3fd9cf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.serif{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;background:var(--soft);border-radius:24px;padding:4px;gap:4px;flex-wrap:wrap;justify-content:center}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:760px;margin:0 auto;padding:clamp(14px,3vw,32px) max(4vw,16px) 40px}
+header{display:flex;align-items:end;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:clamp(28px,6vw,42px)}
+.stats{display:flex;gap:18px;font-size:14px;color:var(--mute)}
+.stats b{display:block;color:var(--ink);font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tune{display:flex;align-items:center;gap:12px;margin-bottom:12px}.tune i{font-style:normal}
+@media(max-width:600px){.tune{justify-content:space-between;margin-bottom:8px}.tune i{display:none}}
+.groups{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.groups button{border:1.5px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 7px;min-height:46px;font-size:14px;line-height:1.2;color:var(--mute);flex:1 1 auto;white-space:nowrap}
+.groups button::before{content:"";flex:none;display:inline-block;width:12px;height:12px;border:1.5px solid currentColor;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.groups button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.groups button[aria-pressed=true]::before{background:var(--ink);box-shadow:inset 0 0 0 2px var(--paper)}
+</style>
+<div class="wrap">
+<header>
+  <h1>Akkordtrainer</h1>
+  <div class="stats">
+    <div>Akkorde<b id="sDone">0</b></div>
+    <div>Fehlerfrei<b id="sClean">0</b></div>
+    <div>Daneben<b id="sBad">0</b></div>
+  </div>
+</header>
+<div class="tune"><span id="tuneL">Stimmung</span><div class="seg" id="instr" role="group" aria-labelledby="tuneL"><button data-v="0">C<i> · Klavier</i></button><button data-v="2">B♭<i> · Tenorsax</i></button><button data-v="9">E♭ (Es)<i> · Altsax</i></button></div></div>
+<div class="groups" id="groups" role="group" aria-label="Welche Akkorde sollen drankommen?"></div>
+
+<style>
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 14px 14px;text-align:center}
+.chord{font-size:clamp(50px,12vw,80px);line-height:1;white-space:nowrap}
+.chord sup{font-size:.56em;line-height:0;vertical-align:.62em;margin-left:.05em}
+.say{margin:8px 0 0;color:var(--mute)}
+.fig{margin:4px auto 0;container-type:inline-size}
+.fig svg{display:block;width:100%;height:auto}
+.staff line{stroke:var(--ink);stroke-width:1.2}
+.clef{fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.n{fill:var(--ink);stroke:var(--ink)}.n.help{fill:var(--mute);stroke:var(--mute)}
+.n.new{animation:pop .25s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.slots{display:grid}
+.slot{margin:0 2px;height:56px;border:1.5px dashed var(--line);border-radius:10px;display:grid;align-content:center;color:var(--mute);line-height:1.15}
+.slot b{font-family:"Young Serif",Georgia,serif;font-weight:400;font-size:var(--fs)}
+.slot small{font-size:13px}
+.slot.ok{border:1.5px solid var(--good);color:var(--good);background:color-mix(in srgb,var(--good) 9%,var(--paper))}
+.slot.help{border-style:solid}
+.fb{min-height:52px;margin:12px auto 0;max-width:34em;display:grid;align-content:center;text-wrap:balance}
+.fb.bad{color:var(--acc);font-weight:600}.fb.ok{color:var(--good);font-weight:600}
+.wrong{margin:0;min-height:24px;color:var(--mute);font-size:15px}
+.wrong s{color:var(--acc);margin-left:6px}
+.acts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:8px;min-height:48px}
+.acts button{border:1.5px solid var(--line);background:none;border-radius:999px;padding:8px 18px;min-height:46px}
+.acts .go{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:700;padding-inline:28px}
+</style>
+<div class="sheet">
+  <div class="chord serif" id="chord"></div>
+  <p class="say" id="say"></p>
+  <div class="fig" id="fig">
+    <svg id="svg" role="img" aria-label="Notensystem mit den gefundenen Akkordtönen"></svg>
+    <div class="slots" id="slots"></div>
+  </div>
+  <p class="fb" id="fb" aria-live="polite"></p>
+  <p class="wrong" id="wrong"></p>
+  <div class="acts">
+    <button id="help">Einen Ton zeigen</button>
+    <button id="solve">Auflösen</button>
+    <button id="listen" hidden>Anhören</button>
+    <button class="go" id="next" hidden>Nächster Akkord</button>
+  </div>
+</div>
+
+<style>
+.inp{display:flex;justify-content:center;margin:14px 0 0}
+.keys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(5px,1.2vw,8px);margin-top:12px}
+.keys button{min-height:56px;border:1.5px solid var(--line);background:var(--paper);border-radius:12px;font-family:"Young Serif",Georgia,serif;font-size:clamp(17px,4.2vw,25px);padding:0}
+.keys .alt{min-height:48px;background:var(--soft);font-size:clamp(15px,3.7vw,21px)}
+.keys button:active{transform:scale(.96)}
+.keys .good{background:var(--good);border-color:var(--good);color:var(--paper)}
+.keys .bad{border-color:var(--acc);color:var(--acc);text-decoration:line-through}
+.shake{animation:shake .3s}
+@keyframes shake{25%{translate:-5px}75%{translate:5px}}
+.piano{position:relative;display:flex;height:clamp(150px,28vw,190px);margin-top:12px;user-select:none;-webkit-user-select:none}
+.piano button{padding:0;font-family:"Young Serif",Georgia,serif}
+.wk{flex:1 1 0;background:#fdfdfb;border:1px solid #9a9893;border-left-width:0;border-radius:0 0 7px 7px;color:#141414;display:grid;align-content:end;justify-content:center;padding-bottom:8px!important;font-size:18px}
+.wk:first-child{border-left-width:1px}
+.bk{position:absolute;top:0;z-index:1;height:60%;transform:translateX(-50%);background:#1c1c1f;border:1px solid #000;border-radius:0 0 5px 5px;color:#f1efe9;font-size:13px;line-height:1.25;display:grid;align-content:end;justify-content:center;padding-bottom:6px!important}
+.wk:active{background:#e6e5e0}.bk:active{background:#3a3a3e}
+.piano .good{background:#0f9c93;color:#fff}.piano .bad{background:#cf3b25;color:#fff}
+.mic{margin-top:14px;display:grid;gap:12px;justify-items:center;text-align:center}
+.mic .on{border:0;background:var(--ink);color:var(--paper);border-radius:999px;padding:10px 26px;min-height:50px;font-weight:700}
+.row{display:flex;align-items:center;gap:16px;width:100%;max-width:440px}
+.heard{min-width:6em;color:var(--mute);font-size:14px}.heard b{display:block;font-size:36px;color:var(--ink)}
+.lvl{flex:1;height:10px;background:var(--soft);border-radius:9px;overflow:hidden}.lvl i{display:block;height:100%;width:0;background:var(--good)}
+.hint{color:var(--mute);font-size:14px;margin:10px auto 0;text-align:center;max-width:40em}
+.hint.err{color:var(--acc);font-weight:600}
+</style>
+<div class="inp"><div class="seg" id="inps" role="group" aria-label="Töne eingeben mit">
+  <button data-v="btn">Tonnamen</button><button data-v="piano">Klavier</button><button data-v="mic">Mikrofon</button>
+</div></div>
+<div id="pBtn"><div class="keys" id="keys"></div></div>
+<div id="pPiano"><div class="piano" id="piano" role="group" aria-label="Klaviertastatur"></div><p class="hint">Die Oktave ist egal.</p></div>
+<div id="pMic" class="mic">
+  <button class="on" id="micBtn">Mikrofon einschalten</button>
+  <div class="row"><div class="heard">Gehört<b class="serif" id="heard">–</b></div><div class="lvl" aria-hidden="true"><i id="lvl"></i></div></div>
+  <p class="hint" id="micmsg" aria-live="polite"></p>
+</div>
+
+<style>
+.opts{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;align-items:center;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.opts label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--good);margin:0}
+.opts .seg button{font-size:15px;padding:6px 14px}
+details{margin-top:14px;border-top:1px solid var(--line)}
+summary{cursor:pointer;min-height:48px;padding:12px 0;font-weight:600}
+.lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 32px}
+.lists h2{font-size:20px;margin-bottom:6px}
+.lists p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
+.lists span{color:var(--mute);text-align:right}
+@media(max-width:600px){.lists{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+@media(max-width:600px){
+header{flex-wrap:nowrap;align-items:center;margin-bottom:10px}h1{font-size:23px}
+.stats{gap:10px;font-size:13px;text-align:right}.stats b{font-size:18px}
+.groups{gap:6px;margin-bottom:8px}.groups button{padding:4px 6px;min-height:44px;font-size:14px}
+.sheet{padding:12px 10px 10px}.say{margin-top:4px}.fig{margin-top:-6px}.slot{height:48px}
+.fb{margin-top:6px;min-height:48px;line-height:1.35}.wrong{min-height:20px;font-size:14px;line-height:1.4}.acts{margin-top:4px}
+.inp{margin-top:8px}.keys{margin-top:8px}.keys button{min-height:48px}.keys .alt{min-height:44px}
+}
+</style>
+<div class="opts">
+  <div class="seg" id="langs" role="group" aria-label="Tonnamen"><button data-v="de">As, B, H</button><button data-v="en">A♭, B♭, B</button></div>
+  <label><input type="checkbox" id="oSnd">Klang</label>
+  <label><input type="checkbox" id="oDeg">Stufen vorab zeigen</label>
+  <label><input type="checkbox" id="oAuto">Nach 4 Sekunden weiter</label>
+</div>
+<details><summary>Welche Akkorde gibt es, und welche Töne gehören dazu?</summary>
+  <div class="lists" id="lists"></div>
+  <p class="hint">In Klammern: Diese Töne passen dazu, sind aber nicht nötig. Sie zählen weder als richtig noch als falsch.</p>
+</details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+/* ---------- Musiktheorie ---------- */
+// Stufe: [Tonschritte, Halbtöne, Name mit Artikel]
+const IV={'1':[0,0,'der Grundton'],'♭3':[2,3,'die kleine Terz'],'3':[2,4,'die große Terz'],'4':[3,5,'die Quarte'],'♭5':[4,6,'die verminderte Quinte'],'5':[4,7,'die Quinte'],'♯5':[4,8,'die übermäßige Quinte'],'6':[5,9,'die Sexte'],'°7':[6,9,'die verminderte Septime'],'♭7':[6,10,'die kleine Septime'],'7':[6,11,'die große Septime'],'♭9':[8,13,'die kleine None'],'9':[8,14,'die None'],'♯9':[8,15,'die übermäßige None'],'11':[10,17,'die Undezime'],'♯11':[10,18,'die übermäßige Undezime'],'♭13':[12,20,'die kleine Tredezime'],'13':[12,21,'die Tredezime']};
+const GROUPS=['Grundlagen','Erweiterungen','Alterierte Dominanten','Selten','Einfach'],ORDER=[4,0,1,2,3]; // „Einfach“ kam später dazu und steht vorn
+// Gruppe | normal | hochgestellt | Name | Stufen | erlaubte Zusatztöne
+const Q=`0||maj7|Major 7|1 3 5 7
+0||7|Dominant 7|1 3 5 ♭7
+0|m|7|Moll 7|1 ♭3 5 ♭7
+0|m|7♭5|Moll 7 ♭5, halbvermindert (ø)|1 ♭3 ♭5 ♭7
+0||°7|vermindert 7|1 ♭3 ♭5 °7
+0||6|Dur 6|1 3 5 6
+0|m|6|Moll 6|1 ♭3 5 6
+0|m|(maj7)|Moll mit großer Septime|1 ♭3 5 7
+0||7sus4|7 sus 4|1 4 5 ♭7
+1||maj9|Major 9|1 3 5 7 9
+1||9|Dominant 9|1 3 5 ♭7 9
+1|m|9|Moll 9|1 ♭3 5 ♭7 9
+1|m|11|Moll 11|1 ♭3 5 ♭7 9 11
+1||13|Dominant 13|1 3 5 ♭7 9 13
+1||6/9|Dur 6/9|1 3 5 6 9
+1||maj7♯11|Major 7 ♯11, lydisch|1 3 5 7 ♯11|9
+1||9sus4|9 sus 4|1 4 5 ♭7 9
+2||7♭9|Dominant 7 ♭9|1 3 5 ♭7 ♭9
+2||7♯9|Dominant 7 ♯9|1 3 5 ♭7 ♯9
+2||7♯11|Dominant 7 ♯11|1 3 5 ♭7 ♯11|9
+2||7♭13|Dominant 7 ♭13|1 3 ♭7 ♭13|5 9
+2||7♯5|Dominant 7 ♯5|1 3 ♯5 ♭7
+2||7♭9♭13|Dominant 7 ♭9 ♭13|1 3 ♭7 ♭9 ♭13|5
+2||7♯9♯5|Dominant 7 ♯9 ♯5|1 3 ♯5 ♭7 ♯9
+2||13♭9|Dominant 13 ♭9|1 3 5 ♭7 ♭9 13
+2||7alt|Dominant 7 alteriert|1 3 ♭7 ♭9 ♯9 ♯11 ♭13
+3||maj7♭9|Major 7 ♭9|1 3 5 7 ♭9
+3||maj7♯5|Major 7 ♯5|1 3 ♯5 7
+3|m|(maj9)|Moll 9 mit großer Septime|1 ♭3 5 7 9
+3|m|9♭5|Moll 9 ♭5|1 ♭3 ♭5 ♭7 9
+3|m|13|Moll 13|1 ♭3 5 ♭7 9 13|11
+3||7sus4♭9|7 sus 4 ♭9|1 4 5 ♭7 ♭9
+3||13♯11|Dominant 13 ♯11|1 3 5 ♭7 9 ♯11 13
+3||°maj7|vermindert mit großer Septime|1 ♭3 ♭5 7
+4|||Dur|1 3 5
+4|m||Moll|1 ♭3 5
+4||7|Dominant 7|1 3 5 ♭7`.split('\n').map(l=>{const [g,b,s,say,iv,opt]=l.split('|');return{g:+g,b,s,say,iv:iv.split(' '),opt:opt?opt.split(' '):[]}});
+const SEMI=[0,2,4,5,7,9,11],mod=(a,n=12)=>((a%n)+n)%n;
+// Grundtöne nach Tonhöhe: [Buchstabe 0–6 (C–H), Vorzeichen]
+const ROOTS=[[[0,0]],[[1,-1],[0,1]],[[1,0]],[[2,-1]],[[2,0]],[[3,0]],[[4,-1],[3,1]],[[4,0]],[[5,-1],[4,1]],[[5,0]],[[6,-1]],[[6,0]]];
+function tones(r,iv){
+  const base=r[0]>4?21+r[0]:28+r[0]; // Lage im System: a bis g′ als Grundton
+  return iv.map(d=>{const [st,se]=IV[d],l=(r[0]+st)%7,pc=mod(SEMI[r[0]]+r[1]+se),a=mod(pc-SEMI[l]+6)-6,pos=base+st;
+    return{d,l,a,pc,pos,midi:12*(Math.floor(pos/7)+1)+SEMI[l]+a}});
+}
+const score=ts=>ts.reduce((s,t)=>s+(Math.abs(t.a)>1?10:0)+((t.a===1&&(t.l===2||t.l===6))||(t.a===-1&&(t.l===0||t.l===3))?1:0),0);
+function pickRoot(pc,iv,easy){ // Schreibweise ohne unnötige Doppelvorzeichen, z. B. Cism7 statt Desm7
+  const c=ROOTS[pc].map(r=>({r,s:score(tones(r,iv))})),m=Math.min(...c.map(x=>x.s));
+  const ok=c.filter(x=>x.s<=m+(m<10&&!easy?1:0));return ok[m<10?Math.floor(Math.random()*ok.length):0].r;
+}
+function nm(l,a){
+  if(S.lang==='en')return 'CDEFGAB'[l]+(a>0?'♯':'♭').repeat(Math.abs(a));
+  const L='CDEFGAH'[l];if(a>=0)return L+'is'.repeat(a);
+  if(l===6)return a===-1?'B':'Heses';
+  return (l===2||l===5)?L+'s'+(a===-2?'es':''):L+'es'.repeat(-a);
+}
+const PCN=[[0,0],[0,1],[1,0],[2,-1],[2,0],[3,0],[3,1],[4,0],[5,-1],[5,0],[6,-1],[6,0]];
+const pcName=pc=>nm(...PCN[pc]);
+
+/* ---------- Zustand ---------- */
+const LS='akkordtrainer-v1';
+const S={g:[0,0,0,0,1],inp:'btn',lang:'de',tr:2,snd:true,deg:false,auto:false};
+try{const o=JSON.parse(localStorage.getItem(LS)||'null');if(o){
+  if(Array.isArray(o.g)&&(o.g.length===4||o.g.length===5)&&o.g.some(Boolean))S.g=[0,1,2,3,4].map(i=>o.g[i]?1:0);
+  if(['btn','piano','mic'].includes(o.inp))S.inp=o.inp;if(['de','en'].includes(o.lang))S.lang=o.lang;if([0,2,9].includes(o.tr))S.tr=o.tr;
+  for(const k of['snd','deg','auto'])if(typeof o[k]==='boolean')S[k]=o[k]}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+let G={r:[5,-1],q:0,found:{},bad:[],done:false},stat={n:0,c:0,b:0},T=[],msg=['',''],autoT=null,sndT=null,fresh=-1;
+const load=()=>{T=tones(G.r,Q[G.q].iv)};
+const symText=()=>nm(...G.r)+Q[G.q].b+Q[G.q].s;
+const PROMPT='Aus welchen Tönen besteht dieser Akkord? Die Reihenfolge ist egal.';
+
+function nextChord(){
+  clearTimeout(autoT);clearTimeout(sndT);
+  const pool=Q.map((q,i)=>i).filter(i=>S.g[Q[i].g]&&!(Q[i].g===4&&Q[i].s==='7'&&S.g[0])),oldPc=T[0]?.pc,oldQ=G.q;let q,pc;
+  do{q=pool[Math.floor(Math.random()*pool.length)];pc=Math.floor(Math.random()*12)}while(pc===oldPc||(q===oldQ&&pool.length>3));
+  G={r:pickRoot(pc,Q[q].iv,Q[q].g===4),q,found:{},bad:[],done:false};msg=[PROMPT,''];fresh=-1;load();render();
+}
+/* Eingabe: pc = Tonhöhe, given = angetippter Name (nur bei Tonnamen) */
+function play(pc,given,midi){
+  if(G.done)return;
+  const i=T.findIndex(t=>t.pc===pc),name=given||(i>=0?nm(T[i].l,T[i].a):pcName(pc));fresh=-1;
+  if(i>=0){
+    const t=T[i],n=nm(t.l,t.a);
+    if(G.found[i])msg=[n+' hast du schon.',''];
+    else{
+      G.found[i]='ok';fresh=i;
+      msg=[given&&given!==n?`Richtig. In diesem Akkord heißt der Ton aber ${n}, nicht ${given}: ${IV[t.d][2]} (${t.d}).`:`Richtig: ${n} ist ${IV[t.d][2]} (${t.d}).`,'ok'];
+    }
+    sound(midi??t.midi);
+  }else{
+    sound(midi??near(pc));
+    const o=tones(G.r,Q[G.q].opt).find(t=>t.pc===pc);
+    if(o)msg=[`${nm(o.l,o.a)} passt als ${o.d} gut dazu, ist hier aber nicht gefragt. Das zählt nicht als Fehler.`,''];
+    else{
+      if(!G.bad.some(b=>b.pc===pc)){G.bad.push({pc,given:given||null});stat.b++}
+      let best=null;T.forEach((t,j)=>{if(G.found[j])return;const d=mod(t.pc-pc+6)-6;if(Math.abs(d)<=2&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,t}});
+      msg=[`${name} gehört nicht zu ${symText()}.`+(best?` Einen ${Math.abs(best.d)===1?'Halbton':'Ganzton'} ${best.d>0?'höher':'tiefer'} liegt ${IV[best.t.d][2]} (${best.t.d}).`:''),'bad'];
+    }
+  }
+  check();render();
+}
+const near=pc=>{const m=T[0].midi;return m+mod(pc-m)};
+function reveal(all){
+  if(G.done)return;fresh=-1;
+  for(let i=0;i<T.length;i++)if(!G.found[i]){G.found[i]='help';fresh=i;
+    msg=[`${nm(T[i].l,T[i].a)} ist ${IV[T[i].d][2]} (${T[i].d}).`,''];if(!all){sound(T[i].midi);break}}
+  check();render();
+}
+function check(){
+  if(T.some((t,i)=>!G.found[i]))return;
+  G.done=true;stat.n++;
+  const h=Object.values(G.found).filter(x=>x==='help').length,b=G.bad.length,ok=T.length-h;
+  if(!h&&!b)stat.c++;
+  const last=msg[0].startsWith('Richtig. In')?msg[0].replace('Richtig. ','')+' ':'';
+  msg=[last+(!h&&!b?`Vollständig, alle ${T.length} Töne ohne Fehler.`:`Vollständig. ${ok} von ${T.length} Tönen selbst gefunden, ${b===0?'keiner':b===1?'ein Ton':b+' Töne'} daneben.`),h===T.length?'':'ok'];
+  sndT=setTimeout(chordSound,450);
+  if(S.auto)autoT=setTimeout(nextChord,4000);
+}
+
+/* ---------- Darstellung ---------- */
+const X0=78,CW=62,yOf=k=>110-k*7;
+function noteSVG(k,a,x,nat){
+  const y=yOf(k);let g='';const led=l=>`<line x1="${x-14}" x2="${x+14}" y1="${yOf(l)}" y2="${yOf(l)}" stroke-width="1.3"/>`;
+  for(let l=-2;l>=k;l-=2)g+=led(l);for(let l=10;l<=k;l+=2)g+=led(l);
+  const flat=s=>`<path d="M${s} ${y-21}V${y+6}C${s+11} ${y-1} ${s+11} ${y-9} ${s} ${y-2}" fill="none" stroke-width="2"/>`;
+  if(a===1){const s=x-23;g+=`<path d="M${s-3} ${y-11}V${y+13}M${s+3} ${y-13}V${y+11}" stroke-width="1.4"/><path d="M${s-7} ${y-1}L${s+7} ${y-5}M${s-7} ${y+6}L${s+7} ${y+2}" stroke-width="3"/>`}
+  else if(a===2){const s=x-20;g+=`<path d="M${s-5} ${y-5}L${s+5} ${y+5}M${s-5} ${y+5}L${s+5} ${y-5}" stroke-width="2.6"/>`}
+  else if(a===-1)g+=flat(x-24);
+  else if(a===-2)g+=flat(x-33)+flat(x-23);
+  else if(nat){const s=x-22;g+=`<path d="M${s-3} ${y-15}V${y+6}M${s+3} ${y-6}V${y+15}" stroke-width="1.4"/><path d="M${s-3} ${y-4}L${s+3} ${y-6}M${s-3} ${y+6}L${s+3} ${y+4}" stroke-width="3"/>`}
+  g+=`<ellipse cx="${x}" cy="${y}" rx="8.6" ry="6.2" transform="rotate(-20 ${x} ${y})" stroke="none"/>`;
+  return g+(k<4?`<path d="M${x+7.9} ${y-2}V${y-46}" stroke-width="1.6"/>`:`<path d="M${x-7.9} ${y+2}V${y+46}" stroke-width="1.6"/>`);
+}
+const symHTML=q=>q.b+`<sup>${q.s}</sup>`;
+function render(){
+  const q=Q[G.q],n=T.length,W=X0+n*CW+6;
+  $('chord').innerHTML=nm(...G.r)+symHTML(q);
+  $('say').textContent=nm(...G.r)+' '+q.say;
+  $('fig').style.maxWidth=Math.round(W*1.35)+'px';
+  const svg=$('svg');svg.setAttribute('viewBox',`0 -14 ${W} 168`);
+  svg.innerHTML='<g class="staff">'+[54,68,82,96,110].map(y=>`<line x1="4" x2="${W-4}" y1="${y}" y2="${y}"/>`).join('')+'</g>'+
+    '<g transform="translate(-20 0)"><path class="clef" d="M50 97C41 97 41 85 50 83C62 81 68 95 60 105C52 115 31 111 31 94C31 77 50 70 58 60C66 50 66 31 58 25C50 29 46 44 50 70L56 132C58 144 46 148 40 140"/><circle cx="42" cy="136" r="5" fill="var(--ink)"/></g>'+
+    T.map((t,i)=>G.found[i]?`<g class="n ${G.found[i]}${i===fresh?' new':''}">${noteSVG(t.pos-30,t.a,X0+CW*i+CW/2+4,T.slice(0,i).some(u=>u.pos===t.pos&&u.a))}</g>`:'').join('');
+  const sl=$('slots');sl.style.cssText=`margin-left:${X0/W*100}%;margin-right:${6/W*100}%;grid-template-columns:repeat(${n},minmax(0,1fr));--fs:min(22px,${(CW/W*36).toFixed(2)}cqi)`;
+  sl.innerHTML=T.map((t,i)=>G.found[i]?`<div class="slot ${G.found[i]}"><b>${nm(t.l,t.a)}</b><small>${t.d}</small></div>`:`<div class="slot"><b>?</b>${S.deg?`<small>${t.d}</small>`:''}</div>`).join('');
+  $('fb').textContent=msg[0];$('fb').className='fb '+msg[1];
+  $('wrong').innerHTML=G.bad.length?'Daneben:'+G.bad.map(b=>` <s>${b.given||pcName(b.pc)}</s>`).join(''):'';
+  $('help').hidden=$('solve').hidden=G.done;$('next').hidden=$('listen').hidden=!G.done;
+  $('sDone').textContent=stat.n;$('sClean').textContent=stat.c;$('sBad').textContent=stat.b;
+  marks();
+}
+function marks(){
+  const pcs=T.filter((t,i)=>G.found[i]);
+  document.querySelectorAll('#keys button').forEach(b=>{const pc=+b.dataset.pc,l=+b.dataset.l,a=+b.dataset.a;
+    b.classList.toggle('good',pcs.some(t=>t.l===l&&t.a===a));b.classList.toggle('bad',G.bad.some(x=>x.pc===pc&&(x.given||pcName(pc))===b.textContent))});
+  document.querySelectorAll('#piano button').forEach(b=>{const pc=+b.dataset.m%12;
+    b.classList.toggle('good',pcs.some(t=>t.pc===pc));b.classList.toggle('bad',G.bad.some(x=>x.pc===pc))});
+}
+function buildKeys(){
+  $('keys').innerHTML=[1,0,-1].map(a=>SEMI.map((s,l)=>`<button${a?' class="alt"':''} data-pc="${mod(s+a)}" data-l="${l}" data-a="${a}">${nm(l,a)}</button>`).join('')).join('');
+}
+let octs=0;
+function buildPiano(force){
+  const w=$('piano').clientWidth;if(!w)return;const o=w>=560?2:1;if(o===octs&&!force)return;octs=o;
+  const N=7*o;let h='',bk='';
+  for(let i=0;i<N;i++){const l=i%7,m=60+12*Math.floor(i/7)+SEMI[l];
+    h+=`<button class="wk" data-m="${m}">${nm(l,0)}</button>`;
+    if(l!==2&&l!==6)bk+=`<button class="bk" data-m="${m+1}" style="left:${(i+1)/N*100}%;width:${64/N}%">${nm(l,1)}<br>${nm(l+1,-1)}</button>`}
+  $('piano').innerHTML=h+bk;marks();
+}
+const pianoRO=new ResizeObserver(()=>buildPiano());pianoRO.observe($('piano'));
+function settings(){
+  $('groups').innerHTML=ORDER.map(i=>`<button data-g="${i}" aria-pressed="${!!S.g[i]}">${GROUPS[i]}</button>`).join('');
+  for(const [id,v] of[['inps',S.inp],['instr',S.tr],['langs',S.lang]])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(v)));
+  $('pBtn').hidden=S.inp!=='btn';$('pPiano').hidden=S.inp!=='piano';$('pMic').hidden=S.inp!=='mic';
+  $('oSnd').checked=S.snd;$('oDeg').checked=S.deg;$('oAuto').checked=S.auto;
+  if(!micStream&&!micErr)micMsg(MICTXT());
+}
+
+/* ---------- Klang ---------- */
+let ac=null,quiet=0;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}return ac}
+const shift=()=>-S.tr; // notierter Ton → klingender Ton: B♭ einen Ganzton, E♭ eine große Sexte tiefer
+function tone(m,dt=0,len=1.2,v=.2){
+  try{const t=ac.currentTime+dt,f=440*2**((m-69)/12),g=ac.createGain();
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+len);g.connect(ac.destination);
+    for(const [h,type,x] of[[1,'triangle',1],[2,'sine',.3]]){const o=ac.createOscillator(),gg=ac.createGain();o.type=type;o.frequency.value=f*h;gg.gain.value=x;o.connect(gg).connect(g);o.start(t);o.stop(t+len+.05)}}catch(e){}
+}
+function sound(m){if(!S.snd||S.inp==='mic'||!audio())return;tone(m+shift())}
+function chordSound(force){
+  if((!S.snd&&force!==true)||!audio())return;
+  T.forEach((t,i)=>tone(t.midi+shift(),i*.13,2.2-i*.05,.11));quiet=performance.now()+2700; // Mikrofon hört solange weg
+}
+
+/* ---------- Mikrofon (McLeod-Verfahren, wie im Notentrainer) ---------- */
+const MIN=.01;let micStream=null,an=null,buf=null,micT=null,cand=null,cnt=0,lastPc=null,micErr=false,micWait=false;
+const MICTXT=()=>S.tr===0?'Spiel die Töne nacheinander, so wie sie klingen. Die Oktave ist egal.':`Greif die Töne so, wie der Akkord dasteht: Die App rechnet auf dein ${S.tr===2?'B♭':'E♭'}-Instrument um. Einzeln spielen, die Oktave ist egal.`;
+function micMsg(t,e){micErr=!!e;$('micmsg').textContent=t;$('micmsg').className='hint'+(e?' err':'')}
+function pitch(x,sr){
+  const N=x.length,W=N>>1;let e=0;for(let i=0;i<N;i++)e+=x[i]*x[i];
+  const rms=Math.sqrt(e/N);if(rms<MIN)return{rms,f:0};
+  const lo=Math.floor(sr/1500),hi=Math.min(W-1,Math.ceil(sr/60)),d=new Float32Array(hi+2);
+  for(let t=0;t<=hi+1;t++){let a=0,m=0;for(let i=0;i<W;i++){const p=x[i],q=x[i+t];a+=p*q;m+=p*p+q*q}d[t]=m?2*a/m:0}
+  let t=1;while(t<hi&&d[t]>0)t++;
+  const pk=[];let best=0;
+  for(;t<hi;t++)if(d[t]>0){let p=t;while(t<hi&&d[t]>0){if(d[t]>d[p])p=t;t++}if(p>=lo){pk.push(p);if(d[p]>best)best=d[p]}}
+  if(best<.7)return{rms,f:0};
+  const k=pk.find(p=>d[p]>=.9*best),a=d[k-1],b=d[k],c=d[k+1],den=a-2*b+c;
+  return{rms,f:sr/(k+(den?(a-c)/(2*den):0))};
+}
+async function micOn(){
+  if(micWait)return;micWait=true;audio();
+  try{
+    if(!ac||!navigator.mediaDevices?.getUserMedia)throw new Error();
+    const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(S.inp!=='mic'){s.getTracks().forEach(t=>t.stop());return}
+    micStream=s;an=ac.createAnalyser();an.fftSize=4096;ac.createMediaStreamSource(s).connect(an);buf=new Float32Array(4096);
+    micT=setInterval(listen,45);$('micBtn').textContent='Mikrofon ausschalten';micMsg(MICTXT());
+  }catch(e){micMsg(e.name==='NotFoundError'?'Kein Mikrofon gefunden.':'Kein Zugriff aufs Mikrofon. Erlaube es in den Einstellungen des Browsers oder der App und tippe dann noch einmal auf „Mikrofon einschalten“.',true)}
+  finally{micWait=false}
+}
+function micOff(){clearInterval(micT);micStream?.getTracks().forEach(t=>t.stop());micStream=an=null;cand=lastPc=null;$('lvl').style.width='0';$('heard').textContent='–';$('micBtn').textContent='Mikrofon einschalten'}
+function listen(){
+  if(!an)return;an.getFloatTimeDomainData(buf);const{rms,f}=pitch(buf,ac.sampleRate);
+  $('lvl').style.width=Math.min(100,rms*500)+'%';
+  if(performance.now()<quiet){cand=null;return}
+  if(rms<MIN){cand=lastPc=null;cnt=0;return}
+  if(!f){cand=null;return}
+  const pc=mod(Math.round(69+12*Math.log2(f/440))+S.tr);
+  if(pc===cand)cnt++;else{cand=pc;cnt=1}
+  if(cnt<4||pc===lastPc)return; // erst zählen, wenn der Ton steht; ein gehaltener Ton zählt einmal
+  lastPc=pc;const t=T.find(t=>t.pc===pc);$('heard').textContent=t?nm(t.l,t.a):pcName(pc);
+  play(pc);
+}
+
+/* ---------- Bedienung ---------- */
+const shake=b=>{if(b.classList.contains('bad')){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}};
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b){play(+b.dataset.pc,b.textContent);shake(b)}});
+$('piano').addEventListener('click',e=>{const b=e.target.closest('button');if(b){play(+b.dataset.m%12,null,+b.dataset.m);shake(b)}});
+$('help').onclick=()=>reveal(false);$('solve').onclick=()=>reveal(true);
+$('next').onclick=nextChord;$('listen').onclick=()=>{clearTimeout(autoT);chordSound(true)};
+$('micBtn').onclick=()=>micStream?(micOff(),micMsg(MICTXT())):micOn();
+$('groups').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.g;
+  if(S.g[i]&&S.g.reduce((a,x)=>a+x)===1){msg=['Mindestens eine Akkordgruppe muss ausgewählt bleiben.',''];render();return}
+  S.g[i]=S.g[i]?0:1;save();settings();document.querySelector(`#groups [data-g="${i}"]`).focus();
+  if(!G.done&&!S.g[Q[G.q].g])nextChord()});
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){fn(b.dataset.v);save();settings()}});
+seg('inps',v=>{S.inp=v;if(v!=='mic')micOff();micErr=false});
+seg('instr',v=>{S.tr=+v;cand=lastPc=null;micMsg(MICTXT())});
+seg('langs',v=>{S.lang=v;G.bad.forEach(b=>b.given=null);if(!G.done)msg=[PROMPT,''];buildKeys();buildPiano(true);render();lists()});
+$('oSnd').onchange=e=>{S.snd=e.target.checked;save()};
+$('oDeg').onchange=e=>{S.deg=e.target.checked;save();render()};
+$('oAuto').onchange=e=>{S.auto=e.target.checked;clearTimeout(autoT);save()};
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  if(e.key==='Enter'&&G.done&&!/BUTTON|SUMMARY|INPUT/.test(document.activeElement.tagName)){nextChord();return}
+  if(S.inp!=='btn'||e.key.length!==1)return;
+  const b=[...document.querySelectorAll('#keys button')].find(b=>b.textContent===e.key.toUpperCase());if(b)b.click();
+});
+function lists(){
+  $('lists').innerHTML=ORDER.map(i=>`<div><h2>${GROUPS[i]}</h2>${Q.filter(q=>q.g===i).map(q=>`<p><b>${nm(0,0)}${q.b}${q.s}</b><span>${q.iv.join(' ')}${q.opt.length?` (${q.opt.join(' ')})`:''}</span></p>`).join('')}</div>`).join('');
+}
+function start(d){
+  if(d&&d.G&&Q[d.G.q]&&Array.isArray(d.G.r)&&d.stat){G=d.G;stat=d.stat;msg=d.msg||[PROMPT,''];load()}
+  else{T=[];nextChord()}
+  settings();buildKeys();lists();render();buildPiano(true);
+}
+start();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
